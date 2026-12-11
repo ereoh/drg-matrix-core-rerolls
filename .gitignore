@@ -1,0 +1,11 @@
+# generated from your local game install
+*_catalog.json
+__pycache__/
+*.pyc
+
+# never commit save files or backups
+*.sav
+*.reroll_tmp
+
+# reference material, not ours to redistribute
+*.pdf

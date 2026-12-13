@@ -1,5 +1,5 @@
 """Read-only access to DRG game files: UE4.27 pak (v11) + cooked uasset parsing,
-used to build the list of cosmetic matrix cores straight from the installed game."""
+used to build the lists of cosmetic and overclock matrix cores straight from the installed game."""
 import os
 import struct
 import zlib
@@ -278,6 +278,15 @@ WEAPON_NAMES = {
 }
 
 
+# Each dwarf's starting primary + secondary: always owned, never listed in the save.
+STARTER_WEAPONS = {
+    'ID_FlameThrower', 'ID_Pistol',              # Driller
+    'ID_CombatShotgun', 'ID_GrenadeLauncher',    # Engineer
+    'ID_Gatling', 'ID_Revolver',                 # Gunner
+    'ID_AssaultRifle', 'ID_SawedOffShotgun',     # Scout
+}
+
+
 def read_string_table(pak, game_path):
     """Return {key: text} for a /Game/... string table asset."""
     base = 'FSD/Content/' + game_path[len('/Game/'):]
@@ -315,13 +324,27 @@ def build_overclock_catalog(pak_path):
             by_base.setdefault(path.rsplit('/', 1)[1][:-7], []).append(path)
     entries = []
     tables = {}
+    weapon_guids = {}
+
+    def weapon_guid(weapon_id):
+        """SaveGameID of the weapon's ID_ asset: what the save lists in OwnedItems."""
+        if weapon_id not in weapon_guids:
+            weapon_guids[weapon_id] = ''
+            for p in by_base.get(weapon_id, []):
+                wpkg = Package(pak.read(p), pak.read(p[:-7] + '.uexp'))
+                for exp_name, exp_off, _ in wpkg.exports:
+                    g = wpkg.props(exp_off).get('SaveGameID', (0, None))[1] if exp_name == weapon_id else None
+                    if g:
+                        weapon_guids[weapon_id] = g.hex()
+        return weapon_guids[weapon_id]
+
     for path in sorted(pak.files):
         if '/OSB_' not in path or not path.endswith('.uasset'):
             continue
         pkg = Package(pak.read(path), pak.read(path[:-7] + '.uexp'))
         folder = path.rsplit('/', 1)[0]
         props = [pkg.props(off) for _, off, _ in pkg.exports]
-        weapon_id = next((p['OwningItem'][1] for p in props if 'OwningItem' in p), '')
+        weapon_id = str(next((p['OwningItem'][1] for p in props if 'OwningItem' in p), ''))
         for pr in props:
             if 'SaveGameID' not in pr or 'Item' not in pr:
                 continue
@@ -343,6 +366,8 @@ def build_overclock_catalog(pak_path):
                 'guid': pr['SaveGameID'][1].hex(),
                 'name': oc_name,
                 'weapon': WEAPON_NAMES.get(weapon_id, weapon_id.replace('ID_', '')),
+                'weapon_id': weapon_id,
+                'weapon_guid': weapon_guid(weapon_id),
                 'dwarf': (pr.get('UsedByCharacter', (0, ''))[1] or '').replace('ID', ''),
                 'type': cat.replace('SCAT_OC_', ''),
             })

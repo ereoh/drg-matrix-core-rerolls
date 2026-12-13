@@ -1,46 +1,19 @@
 # DRG Matrix Core Rerolls
 
-Reroll your **unforged matrix cores** in *Deep Rock Galactic*. Pick a core you don't want, get **3 random cores you don't own yet**, and choose one to replace it.
+Reroll your **unforged matrix cores** in *Deep Rock Galactic* from a small window. Tick the cores you don't want, press **Reroll**, and each one becomes a random core you don't own yet.
 
-There are two rerollers, one per kind of core:
+Rerolls follow these rules:
 
-| Launcher | Rerolls | Never touches |
-|---|---|---|
-| `Reroll Cosmetic Cores.bat` | Cosmetic cores: beards, moustaches, sideburns, headwear, victory poses, paint jobs | Overclocks |
-| `Reroll Overclock Cores.bat` | Weapon overclock cores (Clean / Balanced / Unstable) | Cosmetics |
-
+- **Cores keep their kind.** A cosmetic core becomes another cosmetic core (beard, moustache, sideburns, headwear, victory pose or paint job). An overclock core becomes another overclock core.
+- **Class whitelist.** Replacements only come from the dwarves you tick (Driller, Engineer, Gunner, Scout). Your choice is remembered.
+- **Only weapons you own.** An overclock is only offered if you own its weapon: the starting weapons, plus any you've bought at the Equipment Terminal.
+- **Nothing you already have.** Replacements are never cores you already own, forged or unforged, and two cores rerolled together never get the same replacement.
 - Only cores still **waiting at the Forge** can be rerolled. Forged items are never changed.
-- The 3 offers never include anything you already have, forged or unforged.
 - The core list is read from **your installed game**, so cores added in future updates show up automatically.
-- Colour-coded terminal output: **Driller** yellow, **Scout** blue, **Gunner** green, **Engineer** red.
 
-```
-  ╔══════════════════════════════════╗
-  ║   OVERCLOCK MATRIX CORE REROLL   ║
-  ╚══════════════════════════════════╝
+The window lists your unforged cores, colour-coded by dwarf (**Driller** yellow, **Engineer** red, **Gunner** green, **Scout** blue). Click a row to tick or untick it. Above the list, it shows how many replacements your whitelist allows. Rerolled cores stay highlighted in green, and the log at the bottom shows each `old → new` swap and where the backup was saved.
 
-  ▌ Your unforged overclock cores (3)
-  ──────────────────────────────────────────────────────────────
-   1  Bullet Hell       Gunner    Lead Storm Minigun     Unstable
-   2  Explosive Reload  Driller   Subata 120             Unstable
-   3  Jumbo Shells      Scout     Jury-Rigged Boomstick  Unstable
-
-  ► Which core do you NOT want? (number, or q to quit): 1
-
-  ▌ Choose a replacement
-  ──────────────────────────────────────────────────────────────
-  Trading in: Bullet Hell (Gunner Lead Storm Minigun)
-
-   1  Overdrive Booster   Engineer  Shard Diffractor   Unstable
-   2  Executioner         Engineer  LOK-1 Smart Rifle  Unstable
-   3  Backfeeding Module  Gunner    ArmsKore Coil Gun  Balanced
-
-  ► Pick a number (or c to cancel, nothing changes): 2
-
-  ✔ Swapped Bullet Hell (Gunner Lead Storm Minigun) → Executioner (Engineer LOK-1 Smart Rifle)
-```
-
-> **How it works:** This is not an in-game `.pak` mod. DRG moves you to a separate *sandbox* save whenever a locally installed mod is active, so a pak mod could not change your real cores. Instead, this tool edits your save file while the game is closed. It swaps only the ID of the one core you pick and backs up your save first, every time.
+> **How it works:** This is not an in-game `.pak` mod. DRG moves you to a separate *sandbox* save whenever a locally installed mod is active, so a pak mod could not change your real cores. Instead, this tool edits your save file while the game is closed. It swaps only the IDs of the cores you tick, and backs up your save before every reroll.
 
 ---
 
@@ -59,41 +32,37 @@ No other packages are needed.
 
 That's it. You don't need to put anything in the game folder.
 
-On first run, each reroller reads its core list from your game files and caches it (`cosmetic_catalog.json` / `overclock_catalog.json`). This takes a few seconds and repeats automatically after game updates.
+On first run, the tool reads its core lists from your game files and caches them (`cosmetic_catalog.json` / `overclock_catalog.json`). This takes a few seconds and repeats automatically after game updates. Your class whitelist is saved in `reroll_settings.json`.
 
 ## Usage
 
 1. **Close Deep Rock Galactic completely.** The tool checks this and won't change anything while the game is running.
-2. Double-click **`Reroll Cosmetic Cores.bat`** or **`Reroll Overclock Cores.bat`**.
-3. Your unforged cores of that kind are listed. Type the number of the one you **don't** want and press **Enter**.
-4. You get 3 random cores you don't own. Type the number of the one you want, or **c** to cancel with no changes.
-5. You'll see a green `✔ Swapped …` line and where the backup was saved. Choose **y** to reroll another core or **n** to finish.
-6. Launch the game and visit the **Forge**. The new core is waiting, ready to forge as usual (normal credit and material costs apply).
+2. Double-click **`Matrix Core Reroll.bat`**.
+3. Under **Class whitelist**, tick the dwarves whose cores you want to be able to get.
+4. Click the unforged cores you want to reroll (☑). Use **Show** to list only cosmetic or only overclock cores, and **Select all** / **Clear** to tick or untick every row shown.
+5. Press **Reroll selected** and confirm. Each ticked core is replaced by a random eligible core of the same kind.
+6. Launch the game and visit the **Forge**. The new cores are waiting, ready to forge as usual (normal credit and material costs apply).
 
-Each set of 3 offers is random. If you cancel and pick the same core again, you'll get a fresh set.
+If a ticked core has no eligible replacement left (for example, you own every overclock for your whitelisted weapons), it is kept, and the log says so.
 
 ### Options
 
-To use these, run the script from a terminal in the tool's folder:
+To use these, run the tool from a terminal in its folder:
 
 ```
-python matrix_core_reroll.py --kind overclock --same-weapon
+python reroll_gui.py --game-dir "D:\SteamLibrary\steamapps\common\Deep Rock Galactic"
 ```
 
 | Option | What it does |
 |---|---|
-| `--kind cosmetic` / `--kind overclock` | Which kind of core to reroll (the `.bat` files set this for you) |
-| `--same-dwarf` | Only offer cores for the same dwarf as the one you're giving up |
-| `--same-weapon` | Overclocks only: only offer overclocks for the same weapon |
-| `--list` | Show your unforged cores and exit, with no changes |
 | `--save "<path>"` | Use a specific save file instead of the auto-detected one |
 | `--game-dir "<path>"` | Use this if DRG is in a Steam library the tool can't find |
 
-You can also pass options to a launcher, e.g. `"Reroll Overclock Cores.bat" --same-weapon`.
+You can also pass these to the launcher, e.g. `"Matrix Core Reroll.bat" --save "<path>"`.
 
 ## Backups and undoing a change
 
-Before every change, the tool copies your save to:
+Before every reroll, the tool copies your save to:
 
 ```
 ...\Steam\steamapps\common\Deep Rock Galactic\FSD\Saved\SaveGames\MatrixCoreReroll_Backups\
@@ -113,26 +82,27 @@ Your save is synced by Steam Cloud. Run the tool only with the game closed and S
 
 | Problem | Fix |
 |---|---|
-| `'python' is not recognized` | Install Python with "Add python.exe to PATH" ticked. |
+| Nothing happens when you double-click the launcher | Install Python with "Add python.exe to PATH" ticked, and keep "tcl/tk and IDLE" ticked (it is by default). Or run `python reroll_gui.py` in a terminal to see the error. |
 | "Deep Rock Galactic is running" | Close the game fully. Check Task Manager for `FSD-Win64-Shipping.exe`. |
 | "Could not find Deep Rock Galactic" | Use `--game-dir "D:\SteamLibrary\steamapps\common\Deep Rock Galactic"` (your path). |
 | "Could not find your save file" | Use `--save "<path to your ..._Player.sav>"`. |
-| "You have no unforged … cores" | You need at least one core of that kind waiting at the Forge. |
+| The list is empty | You need at least one core waiting at the Forge. |
+| "Reroll selected" is greyed out | Tick at least one core and at least one class. |
+| Few or no overclocks offered | Overclocks are only offered for weapons you own. Buy more weapons, or whitelist more classes. |
 | "unexpected save layout" | A game update changed the save format. Nothing was changed; wait for a tool update. |
 | Old core is back after launching | Steam Cloud restored the old save. See [Steam Cloud](#steam-cloud). |
-| Colours show as garbled codes | Set the environment variable `NO_COLOR=1`, or use Windows Terminal. |
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `Reroll Cosmetic Cores.bat` | Double-click launcher for cosmetic cores |
-| `Reroll Overclock Cores.bat` | Double-click launcher for overclock cores |
-| `matrix_core_reroll.py` | The reroll tool: finds your save, lists cores, swaps, and makes backups |
+| `Matrix Core Reroll.bat` | Double-click launcher |
+| `reroll_gui.py` | The window: core list, class whitelist, reroll button and log |
+| `matrix_core_reroll.py` | Reroll logic: finds your save, works out eligible cores, swaps them, and makes backups |
 | `drg_assets.py` | Read-only reader for the game's `.pak` that builds the core lists |
 
 ## Disclaimer
 
-This tool edits your save file. It changes only the 16-byte ID of the core you replace and makes a backup every time, but **use it at your own risk**. It only affects your own save: other players in your lobby aren't affected and don't need it. Not affiliated with or endorsed by Ghost Ship Games; don't send them crash reports for problems caused by save editing.
+This tool edits your save file. It changes only the 16-byte IDs of the cores you replace and makes a backup every time, but **use it at your own risk**. It only affects your own save: other players in your lobby aren't affected and don't need it. Not affiliated with or endorsed by Ghost Ship Games; don't send them crash reports for problems caused by save editing.
 
 Rock and Stone! ⛏

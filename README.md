@@ -1,6 +1,8 @@
-# DRG Matrix Core Rerolls
+# Deep Rock Galactic Matrix Core Rerolls
 
 Reroll your **unforged matrix cores** in *Deep Rock Galactic* from a small window. Tick the cores you don't want, press **Reroll**, and each one becomes a random core you don't own yet.
+
+![The Matrix Core Reroll window: class whitelist, unforged cores with a wishlisted core highlighted, and the wishlist sidebar](screenshot.png)
 
 Rerolls follow these rules:
 

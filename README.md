@@ -11,6 +11,16 @@ Rerolls follow these rules:
 - Only cores still **waiting at the Forge** can be rerolled. Forged items are never changed.
 - The core list is read from **your installed game**, so cores added in future updates show up automatically.
 
+### Wishlist
+
+The sidebar on the right holds your **wishlist**: cores you hope to roll. Type in the search box (name, dwarf or weapon), then double-click a result or press **Add to wishlist**. To remove a core, select it and press **Remove selected** (or Delete). Wishlisted cores are emphasized with a gold highlight and a ★ wherever they show up:
+
+- **In your unforged cores:** the row is starred and highlighted. If you tick one to reroll, you're asked to confirm.
+- **In the log:** a reroll that lands on a wishlisted core gets a **★ WISHLIST** badge, and the batch header counts the hits.
+- **In the wishlist itself**, each core shows its status: **★ at Forge** (it's waiting for you), **can roll**, **class off** (its dwarf isn't whitelisted), **weapon not owned**, or **forged** (you already have it).
+
+The wishlist only highlights cores. It doesn't change the odds. It's saved in `reroll_settings.json`.
+
 The window lists your unforged cores, colour-coded by dwarf (**Driller** yellow, **Engineer** red, **Gunner** green, **Scout** blue). Click a row to tick or untick it. Above the list, it shows how many replacements your whitelist allows. Rerolled cores stay highlighted in green, and the log at the bottom shows each `old → new` swap and where the backup was saved.
 
 > **How it works:** This is not an in-game `.pak` mod. DRG moves you to a separate *sandbox* save whenever a locally installed mod is active, so a pak mod could not change your real cores. Instead, this tool edits your save file while the game is closed. It swaps only the IDs of the cores you tick, and backs up your save before every reroll.
@@ -32,7 +42,7 @@ No other packages are needed.
 
 That's it. You don't need to put anything in the game folder.
 
-On first run, the tool reads its core lists from your game files and caches them (`cosmetic_catalog.json` / `overclock_catalog.json`). This takes a few seconds and repeats automatically after game updates. Your class whitelist is saved in `reroll_settings.json`.
+On first run, the tool reads its core lists from your game files and caches them (`cosmetic_catalog.json` / `overclock_catalog.json`). This takes a few seconds and repeats automatically after game updates. Your class whitelist and wishlist are saved in `reroll_settings.json`.
 
 ## Usage
 
@@ -97,7 +107,7 @@ Your save is synced by Steam Cloud. Run the tool only with the game closed and S
 | File | Purpose |
 |---|---|
 | `Matrix Core Reroll.bat` | Double-click launcher |
-| `reroll_gui.py` | The window: core list, class whitelist, reroll button and log |
+| `reroll_gui.py` | The window: core list, class whitelist, wishlist sidebar, reroll button and log |
 | `matrix_core_reroll.py` | Reroll logic: finds your save, works out eligible cores, swaps them, and makes backups |
 | `drg_assets.py` | Read-only reader for the game's `.pak` that builds the core lists |
 

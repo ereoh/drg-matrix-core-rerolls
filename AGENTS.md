@@ -6,12 +6,12 @@ A Windows desktop tool (Python + tkinter) that rerolls unforged Deep Rock Galact
 
 | File | Role |
 |---|---|
-| `reroll_gui.py` | tkinter window: class whitelist, core list (click to tick), reroll button, log. Entry point. |
+| `reroll_gui.py` | tkinter window: class whitelist, core list (click to tick), wishlist sidebar, reroll button, log. Entry point. |
 | `matrix_core_reroll.py` | Logic, no UI: finds the game and save, loads catalogs, `SaveState`, `eligible()`, `plan_rerolls()`, `write_swaps()`. |
 | `drg_assets.py` | Read-only parser for the game's UE4.27 pak (v11) and cooked uassets. Builds the cosmetic and overclock catalogs. |
 | `Matrix Core Reroll.bat` | Launcher (`pyw` / `pythonw reroll_gui.py`). |
 
-Generated at runtime and git-ignored: `cosmetic_catalog.json`, `overclock_catalog.json`, `reroll_settings.json` (the saved whitelist).
+Generated at runtime and git-ignored: `cosmetic_catalog.json`, `overclock_catalog.json`, `reroll_settings.json` (the saved class whitelist and wishlist GUIDs).
 
 ## Reroll rules (keep these intact)
 
@@ -20,6 +20,10 @@ A ticked unforged core is swapped for a random core that:
 2. is for a dwarf in the **class whitelist**;
 3. for overclocks, is for a **weapon the player owns**: an `ID_*` in `STARTER_WEAPONS` (`drg_assets.py`), or one whose `weapon_guid` is in the save's `OwnedItems`;
 4. is **not already owned**, forged or unforged (`OwnedSchematics` ∪ `ForgedSchematics`), and not handed to another core in the same batch.
+
+## Wishlist
+
+`settings['wishlist']` is a list of catalog GUIDs. It is display-only and must never bias `plan_rerolls`. `wish_status()` in `matrix_core_reroll.py` gives each wished core a status (`waiting` / `forged` / `can` / `class` / `weapon`). The GUI emphasizes wished cores with `WISH_BG`/`GOLD` and a ★ in the table, the sidebar and the log. It also asks for confirmation before rerolling a wished core.
 
 ## Save-editing invariants
 
@@ -30,6 +34,7 @@ A ticked unforged core is swapped for a random core that:
 
 ## Working on it
 
+- When testing the GUI, point `mcr.SETTINGS_PATH` at a temp file so the user's `reroll_settings.json` isn't overwritten.
 - **Never run anything against the user's real save** (`...\Deep Rock Galactic\FSD\Saved\SaveGames\*_Player.sav`). Copy it to a temp folder and pass `--save <copy>`. Backups are made next to whichever save you pass.
 - Use the standard library only, and stay compatible with Python 3.8+. Windows only (Steam install).
 - Run it with `python reroll_gui.py [--save PATH] [--game-dir PATH]`.

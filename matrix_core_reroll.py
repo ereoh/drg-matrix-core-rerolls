@@ -77,7 +77,8 @@ def load_settings():
     except (OSError, ValueError):
         s = {}
     classes = [d for d in s.get('classes', DWARVES) if d in DWARVES]
-    return {'classes': classes}
+    wishlist = [g for g in s.get('wishlist', []) if isinstance(g, str)]
+    return {'classes': classes, 'wishlist': wishlist}
 
 
 def save_settings(settings):
@@ -156,7 +157,8 @@ class SaveState:
         data = open(save_path, 'rb').read()
         owned = GuidArray(data, 'OwnedSchematics')
         forged = GuidArray(data, 'ForgedSchematics')
-        self.have = set(owned.guids) | set(forged.guids)
+        self.forged = set(forged.guids)
+        self.have = set(owned.guids) | self.forged
         # unforged cores we know how to reroll: [(offset in save, guid)]
         self.unforged = [(off, g) for off, g in zip(owned.offsets, owned.guids) if g in catalog]
         try:
@@ -173,6 +175,28 @@ def eligible(kind, catalog, state, classes):
     return [x for x in catalog.values()
             if x['kind'] == kind and x['guid'] not in state.have and x['dwarf'] in classes
             and (kind != 'overclock' or state.owns_weapon(x))]
+
+
+WISH_STATUS = {  # status: text shown next to a wishlisted core
+    'waiting': '★ at Forge',
+    'forged': 'forged',
+    'can': 'can roll',
+    'class': 'class off',
+    'weapon': 'weapon not owned',
+}
+
+
+def wish_status(core, state, classes):
+    """Where a wishlisted core stands: one of the WISH_STATUS keys."""
+    if core['guid'] in state.forged:
+        return 'forged'
+    if core['guid'] in state.have:
+        return 'waiting'
+    if core['dwarf'] not in classes:
+        return 'class'
+    if core['kind'] == 'overclock' and not state.owns_weapon(core):
+        return 'weapon'
+    return 'can'
 
 
 def plan_rerolls(picks, catalog, state, classes, rng=random):

@@ -19,7 +19,8 @@ import matrix_core_reroll as mcr  # noqa: E402
 
 BG, PANEL, FIELD, LINE = '#16181c', '#1f2228', '#262a31', '#353a43'
 TEXT, DIM, ACCENT, ACCENT_HI = '#e6e2d8', '#8d939c', '#e8952e', '#ffb04d'
-CHECKED_BG, NEW_BG = '#4a3516', '#1d3a26'
+CHECKED_BG, NEW_BG, WISH_BG = '#4a3516', '#1d3a26', '#3d3410'
+GOLD = '#ffd54a'
 DWARF_COLOR = {'Driller': '#f2c94c', 'Engineer': '#ff6b5e', 'Gunner': '#6fcf6f', 'Scout': '#5aa9ff'}
 CATEGORY_TEXT = {'WeaponSkin': 'Paint Job', 'VictoryPose': 'Victory Pose'}
 GRADE_TEXT = {'UnCommon': 'Uncommon'}
@@ -88,6 +89,9 @@ def style_window(root):
                 font=('Segoe UI Semibold', 10))
     s.map('Treeview.Heading', background=[('active', LINE)])
     s.configure('Vertical.TScrollbar', background=PANEL, arrowcolor=DIM)
+    s.configure('Wish.Treeview', background=PANEL, fieldbackground=PANEL, rowheight=29)
+    s.map('Wish.Treeview', background=[('selected', LINE)])
+    s.configure('TEntry', fieldbackground=FIELD, foreground=TEXT, insertcolor=TEXT, padding=5)
 
 
 # ---------------------------------------------------------------- app
@@ -98,12 +102,13 @@ class App:
         self.catalog, self.state, self.save_path = {}, None, None
         self.checked = set()   # row ids (save offsets as str) ticked for reroll
         self.fresh = set()     # row ids rerolled this session
+        self.matches = []      # cores listed under the wishlist search box
         self.settings = mcr.load_settings()
         self.jobs = queue.Queue()
 
         root.title('DRG Matrix Core Reroll')
-        root.geometry(f'1020x{min(920, root.winfo_screenheight() - 80)}')
-        root.minsize(860, 640)
+        root.geometry(f'{min(1400, root.winfo_screenwidth() - 40)}x{min(920, root.winfo_screenheight() - 80)}')
+        root.minsize(1160, 640)
         style_window(root)
         root.report_callback_exception = self.on_error
         self.build()
@@ -120,6 +125,12 @@ class App:
         ttk.Label(top, text='MATRIX CORE REROLL', style='Title.TLabel').pack(side='left')
         self.save_label = ttk.Label(top, text='', style='Dim.TLabel')
         self.save_label.pack(side='right')
+
+        body = ttk.Frame(outer)
+        body.pack(fill='both', expand=True)
+        self.build_wishlist(body)
+        outer = ttk.Frame(body)  # the main column, left of the wishlist sidebar
+        outer.pack(side='left', fill='both', expand=True)
 
         # class whitelist
         wl = ttk.Frame(outer, style='Panel.TFrame', padding=(14, 10))
@@ -165,7 +176,8 @@ class App:
         for d, col in DWARF_COLOR.items():
             self.tree.tag_configure(d, foreground=col)
         self.tree.tag_configure('new', background=NEW_BG)
-        self.tree.tag_configure('checked', background=CHECKED_BG)  # created last: wins over 'new'
+        self.tree.tag_configure('wish', background=WISH_BG, font=('Segoe UI Semibold', 11))
+        self.tree.tag_configure('checked', background=CHECKED_BG)  # created last: wins over the others
         sb = ttk.Scrollbar(tf, orient='vertical', command=self.tree.yview)
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side='left', fill='both', expand=True)
@@ -197,9 +209,116 @@ class App:
         self.log.tag_configure('old', overstrike=True)
         self.log.tag_configure('new', font=('Segoe UI Semibold', 11))
         self.log.tag_configure('gap', spacing3=8)
+        self.log.tag_configure('wishbadge', foreground='#14110b', background=GOLD, font=('Segoe UI Semibold', 9))
+        self.log.tag_configure('wishhead', foreground=GOLD, font=('Segoe UI Semibold', 11))
         for d, col in DWARF_COLOR.items():
             self.log.tag_configure(d, foreground=col)
         self.log.configure(state='disabled')
+
+    def build_wishlist(self, parent):
+        side = ttk.Frame(parent, style='Panel.TFrame', padding=(14, 10), width=370)
+        side.pack(side='right', fill='y', padx=(14, 0))
+        side.pack_propagate(False)
+        self.wish_label = ttk.Label(side, text='★ Wishlist', style='Head.TLabel')
+        self.wish_label.pack(anchor='w')
+        ttk.Label(side, text='Cores you hope to roll. They are starred and\nhighlighted gold wherever they show up.',
+                  style='PanelDim.TLabel', justify='left').pack(anchor='w', pady=(2, 8))
+
+        ttk.Label(side, text='Add: search by name, dwarf or weapon', style='Panel.TLabel').pack(anchor='w')
+        self.search = tk.StringVar()
+        self.search.trace_add('write', lambda *_: self.refresh_search())
+        entry = ttk.Entry(side, textvariable=self.search, font=FONT)
+        entry.pack(fill='x', pady=(4, 4))
+        entry.bind('<Return>', lambda e: self.add_wish())
+        entry.bind('<Down>', lambda e: (self.results.focus_set(), self.results.selection_set(0)))
+        self.results = tk.Listbox(side, height=7, bg=FIELD, fg=TEXT, font=('Segoe UI', 10), relief='flat',
+                                  highlightthickness=0, activestyle='none', selectbackground=LINE,
+                                  selectforeground=TEXT, exportselection=False)
+        self.results.pack(fill='x')
+        self.results.bind('<Double-Button-1>', lambda e: self.add_wish())
+        self.results.bind('<Return>', lambda e: self.add_wish())
+        ttk.Button(side, text='Add to wishlist', command=self.add_wish).pack(anchor='e', pady=(6, 12))
+
+        self.wish_tree = ttk.Treeview(side, columns=('name', 'status'), show='headings',
+                                      selectmode='browse', style='Wish.Treeview')
+        self.wish_tree.heading('name', text='Core', anchor='w')
+        self.wish_tree.heading('status', text='Status', anchor='w')
+        self.wish_tree.column('name', width=232, stretch=True, anchor='w')
+        self.wish_tree.column('status', width=100, stretch=False, anchor='w')
+        for d, col in DWARF_COLOR.items():
+            self.wish_tree.tag_configure(d, foreground=col)
+        self.wish_tree.tag_configure('off', foreground=DIM)
+        self.wish_tree.tag_configure('hit', background=WISH_BG, font=('Segoe UI Semibold', 11))
+        self.wish_tree.pack(fill='both', expand=True)
+        self.wish_tree.bind('<Delete>', lambda e: self.remove_wish())
+        self.wish_tree.bind('<Double-Button-1>', lambda e: self.remove_wish())
+        ttk.Button(side, text='Remove selected', command=self.remove_wish).pack(anchor='e', pady=(6, 0))
+
+    # ------------------------------------------------------------ wishlist
+
+    def wishes(self):
+        return set(self.settings['wishlist'])
+
+    def save_wishlist(self):
+        try:
+            mcr.save_settings(self.settings)
+        except OSError:
+            pass
+        self.refresh_wishlist()
+        self.refresh_search()
+        if self.state:
+            for iid in self.tree.get_children():
+                self.paint(iid)
+
+    def refresh_search(self):
+        self.results.delete(0, 'end')
+        self.matches = []
+        words = self.search.get().lower().split()
+        if not words or not self.catalog:
+            return
+        wished = self.wishes()
+        for core in sorted(self.catalog.values(), key=lambda x: (x['name'], x['dwarf'])):
+            hay = f"{core['name']} {info(core)}".lower()
+            if core['guid'] not in wished and all(w in hay for w in words):
+                self.matches.append(core)
+                if len(self.matches) == 80:
+                    break
+        for i, core in enumerate(self.matches):
+            self.results.insert('end', f"{core['name']}  ·  {core['dwarf']} {detail(core)}")
+            self.results.itemconfig(i, foreground=DWARF_COLOR.get(core['dwarf'], TEXT))
+
+    def add_wish(self):
+        sel = self.results.curselection()
+        if not sel and len(self.matches) == 1:
+            sel = (0,)
+        if not sel:
+            return
+        self.settings['wishlist'].append(self.matches[sel[0]]['guid'])
+        self.save_wishlist()
+
+    def remove_wish(self):
+        sel = self.wish_tree.selection()
+        if sel:
+            self.settings['wishlist'].remove(sel[0])
+            self.save_wishlist()
+
+    def refresh_wishlist(self):
+        self.wish_tree.delete(*self.wish_tree.get_children())
+        cores = [self.catalog[g] for g in self.settings['wishlist'] if g in self.catalog]
+        hits = 0
+        if self.state:
+            classes = self.classes()
+            for core in sorted(cores, key=lambda x: (x['kind'], x['dwarf'], x['name'])):
+                status = mcr.wish_status(core, self.state, classes)
+                tags = [core['dwarf']]
+                if status == 'waiting':
+                    tags.append('hit')
+                    hits += 1
+                elif status != 'can':
+                    tags.append('off')
+                self.wish_tree.insert('', 'end', iid=core['guid'], tags=tags, values=(
+                    ('★ ' if status == 'waiting' else '') + core['name'], mcr.WISH_STATUS[status]))
+        self.wish_label.configure(text=f'★ Wishlist ({len(cores)})' + (f'  ·  {hits} at the Forge!' if hits else ''))
 
     def write_log(self, *parts):
         """parts: str or (str, tag)."""
@@ -252,6 +371,10 @@ class App:
                     self.refresh_rows()
                     self.write_log((f'Loaded {len(self.state.unforged)} unforged cores from '
                                     f'{self.save_path}', 'dim'))
+                    waiting = [self.catalog[g] for _, g in self.state.unforged if g in self.wishes()]
+                    if waiting:
+                        self.write_log((f"★ Wishlist cores waiting at the Forge: "
+                                        f"{', '.join(c['name'] for c in waiting)}", 'wishhead'))
                     return
         except queue.Empty:
             pass
@@ -279,16 +402,21 @@ class App:
         n = len(self.state.unforged)
         self.list_label.configure(text=f'Your unforged cores ({n})')
         self.update_counts()
+        self.refresh_wishlist()
 
     def paint(self, iid):
         core = self.catalog[self.guid_at(iid)]
         tags = [core['dwarf']]
         if iid in self.fresh:
             tags.append('new')
+        wished = core['guid'] in self.wishes()
+        if wished:
+            tags.append('wish')
         if iid in self.checked:
             tags.append('checked')
         self.tree.item(iid, tags=tags)
         self.tree.set(iid, 'check', '☑' if iid in self.checked else '☐')
+        self.tree.set(iid, 'name', ('★ ' if wished else '') + core['name'])
 
     def guid_at(self, iid):
         return dict(self.state.unforged)[int(iid)]
@@ -338,6 +466,8 @@ class App:
 
     def on_whitelist(self):
         self.paint_chips()
+        if hasattr(self, 'wish_tree'):
+            self.refresh_wishlist()
         self.settings['classes'] = self.classes()
         try:
             mcr.save_settings(self.settings)
@@ -382,6 +512,12 @@ class App:
             return
 
         n = len(picks)
+        wished = [self.catalog[g]['name'] for _, g in picks if g in self.wishes()]
+        if wished and not messagebox.askyesno(
+                'Wishlist core selected',
+                'These ticked cores are on your wishlist:\n\n' + '\n'.join('  ★ ' + w for w in wished)
+                + '\n\nReroll them anyway?', icon='warning'):
+            return
         if not messagebox.askyesno(
                 'Reroll cores',
                 f'Reroll {n} core{"s" if n > 1 else ""}?\n\n'
@@ -407,12 +543,17 @@ class App:
 
         done = [(self.catalog[old], new) for _, old, new in plan if new]
         stamp = datetime.datetime.now().strftime('%H:%M:%S')
-        self.write_log((f'✔ Rerolled {len(done)} core{"s" if len(done) > 1 else ""}  ·  {stamp}', 'head'))
+        wished = self.wishes()
+        hits = [new for _, new in done if new['guid'] in wished]
+        self.write_log((f'✔ Rerolled {len(done)} core{"s" if len(done) > 1 else ""}  ·  {stamp}', 'head'),
+                       *([(f'   ★ {len(hits)} wishlist hit{"s" if len(hits) > 1 else ""}!', 'wishhead', 'head')]
+                         if hits else []))
         for old, new in done:
             self.write_log(('  WAS', 'was'), ('\t',), (old['name'], 'old', old['dwarf']),
                            ('\t' + info(old), 'dim'))
-            self.write_log(('  NOW', 'now', 'gap'), ('\t', 'gap'), (new['name'], 'new', new['dwarf'], 'gap'),
-                           ('\t' + info(new), 'dim', 'gap'))
+            badge = [(' ★ WISHLIST ', 'wishbadge', 'gap'), ('  ', 'gap')] if new['guid'] in wished else []
+            self.write_log(('  NOW', 'now', 'gap'), ('\t', 'gap'), *badge,
+                           (new['name'], 'new', new['dwarf'], 'gap'), ('\t' + info(new), 'dim', 'gap'))
         self.write_log((f'Backup: {backup}', 'dim'))
         self.fresh |= {str(off) for off, _, _ in swaps}
         self.checked.clear()
